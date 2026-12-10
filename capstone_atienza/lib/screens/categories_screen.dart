@@ -8,6 +8,7 @@ import '../providers/auth_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/activity_card.dart';
 import '../widgets/category_grid_item.dart';
+import '../widgets/error_view.dart';
 import 'activities_screen.dart';
 import 'activity_detail_screen.dart';
 import 'admin_post_screen.dart';
@@ -56,7 +57,9 @@ class CategoriesScreen extends StatelessWidget {
               ),
             )
           : null,
-      body: ListView(
+      body: (data.error != null && data.all.isEmpty)
+          ? ErrorView(message: data.error!, onRetry: data.retry)
+          : ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
         children: [
           if (urgent.isNotEmpty)

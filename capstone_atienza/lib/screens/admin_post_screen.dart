@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../models/announcement.dart';
 import '../providers/announcements_provider.dart';
 
-
+/// The single admin screen: a simple text-only form.
+/// Pass [existing] to edit a post instead of creating a new one.
 class AdminPostScreen extends StatefulWidget {
-  const AdminPostScreen({super.key});
+  final Announcement? existing;
+
+  const AdminPostScreen({super.key, this.existing});
 
   @override
   State<AdminPostScreen> createState() => _AdminPostScreenState();
@@ -13,10 +17,22 @@ class AdminPostScreen extends StatefulWidget {
 
 class _AdminPostScreenState extends State<AdminPostScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _title = TextEditingController();
-  final _body = TextEditingController();
-  String _categoryId = 'general';
-  bool _urgent = false;
+  late final TextEditingController _title;
+  late final TextEditingController _body;
+  late String _categoryId;
+  late bool _urgent;
+
+  bool get _editing => widget.existing != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final e = widget.existing;
+    _title = TextEditingController(text: e?.title ?? '');
+    _body = TextEditingController(text: e?.body ?? '');
+    _categoryId = e?.categoryId ?? 'general';
+    _urgent = e?.isUrgent ?? false;
+  }
 
   @override
   void dispose() {
@@ -27,15 +43,33 @@ class _AdminPostScreenState extends State<AdminPostScreen> {
 
   void _submit() {
     if (!_formKey.currentState!.validate()) return;
-    context.read<AnnouncementsProvider>().add(
-          title: _title.text.trim(),
-          body: _body.text.trim(),
-          categoryId: _categoryId,
-          isUrgent: _urgent,
-        );
+
+    final provider = context.read<AnnouncementsProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    final title = _title.text.trim();
+    final body = _body.text.trim();
+
+    final Future<void> saving = _editing
+        ? provider.update(widget.existing!.id,
+            title: title,
+            body: body,
+            categoryId: _categoryId,
+            isUrgent: _urgent)
+        : provider.add(
+            title: title,
+            body: body,
+            categoryId: _categoryId,
+            isUrgent: _urgent);
+
+    saving.catchError((_) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Could not save. Check your connection.')),
+      );
+    });
+
     Navigator.pop(context);
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Announcement posted')),
+    messenger.showSnackBar(
+      SnackBar(content: Text(_editing ? 'Announcement updated' : 'Announcement posted')),
     );
   }
 
@@ -44,7 +78,9 @@ class _AdminPostScreenState extends State<AdminPostScreen> {
     final categories = context.read<AnnouncementsProvider>().categories;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('New announcement')),
+      appBar: AppBar(
+        title: Text(_editing ? 'Edit announcement' : 'New announcement'),
+      ),
       body: Form(
         key: _formKey,
         child: ListView(
@@ -58,7 +94,7 @@ class _AdminPostScreenState extends State<AdminPostScreen> {
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
-              initialValue: _categoryId,
+              value: _categoryId,
               decoration: const InputDecoration(),
               items: [
                 for (final c in categories)
@@ -70,7 +106,8 @@ class _AdminPostScreenState extends State<AdminPostScreen> {
             TextFormField(
               controller: _body,
               maxLines: 8,
-              decoration: const InputDecoration(hintText: 'Write the announcement...'),
+              decoration:
+                  const InputDecoration(hintText: 'Write the announcement...'),
               validator: (v) =>
                   (v == null || v.trim().isEmpty) ? 'Enter a message' : null,
             ),
@@ -82,7 +119,10 @@ class _AdminPostScreenState extends State<AdminPostScreen> {
               onChanged: (v) => setState(() => _urgent = v),
             ),
             const SizedBox(height: 16),
-            FilledButton(onPressed: _submit, child: const Text('Post')),
+            FilledButton(
+              onPressed: _submit,
+              child: Text(_editing ? 'Save changes' : 'Post'),
+            ),
           ],
         ),
       ),

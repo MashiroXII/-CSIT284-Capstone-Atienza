@@ -1,0 +1,70 @@
+rules_version = '2';
+
+// CITU Roar - Firestore security rules (with Firebase Authentication).
+// Paste into: Firebase console > Firestore Database > Rules > Publish.
+//
+// Roles:
+//   - signed-in user : any account created in the app
+//   - administrator  : a user whose uid has a document in the "admins"
+//                      collection (created by hand in the console only)
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return signedIn()
+          && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    // Announcements: everyone can read, only administrators can change.
+    match /announcements/{announcementId} {
+      allow read: if true;
+
+      allow create, update: if isAdmin()
+                            && request.resource.data.title is string
+                            && request.resource.data.title.size() > 0
+                            && request.resource.data.title.size() <= 150
+                            && request.resource.data.body is string
+                            && request.resource.data.body.size() > 0
+                            && request.resource.data.body.size() <= 3000
+                            && request.resource.data.categoryId is string
+                            && request.resource.data.isUrgent is bool;
+
+      allow delete: if isAdmin();
+
+      // Comments: signed-in users read and write; delete your own, admin any.
+      match /comments/{commentId} {
+        allow read: if signedIn();
+
+        allow create: if signedIn()
+                      && request.resource.data.text is string
+                      && request.resource.data.text.size() > 0
+                      && request.resource.data.text.size() <= 300
+                      && request.resource.data.authorUid == request.auth.uid;
+
+        allow update: if false;
+        allow delete: if isAdmin() || (signedIn() && resource.data.authorUid == request.auth.uid);
+      }
+    }
+
+    // User profiles: you can read and write only your own (admins can read all).
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow create, update: if signedIn() && request.auth.uid == uid
+                            && request.resource.data.name is string
+                            && request.resource.data.studentId is string;
+      allow delete: if false;
+    }
+
+    // Admin list: a user may check only their own entry. Nobody can write
+    // from the app, so only you can make an administrator (in the console).
+    match /admins/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow write: if false;
+    }
+  }
+}
