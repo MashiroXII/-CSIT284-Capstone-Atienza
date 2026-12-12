@@ -23,7 +23,7 @@ class OrbPuzzle {
   });
 }
 
-/// Today's four puzzles (one day only). Edit these to change the content.
+/// Today's four puzzles (one day only). must edit if i am to change the content.
 const todaysPuzzles = <OrbPuzzle>[
   OrbPuzzle(
     title: 'Cebu Sort',

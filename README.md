@@ -30,13 +30,13 @@
 |---|---|
 | **Student Name** | JD Atienza |
 | **Course** | CSIT284 - Platform-based Development (Mobile) |
-| **Section** | GO1|
+| **Section** | _[YOUR SECTION HERE]_ |
 | **School** | Cebu Institute of Technology - University |
 
 ## Features
 
 **For students**
-- Sign in with a student ID
+- Create an account and sign in with email and password (Firebase Authentication); name and student ID are saved to the profile
 - Home screen with an urgent-notice banner, category grid, and recent posts
 - Browse announcements by category (General, Exams, Events, Sports, Holidays, Clubs)
 - Read full announcements
@@ -45,7 +45,7 @@
 - **Daily Orbs**: a daily four-puzzle sorting game (3 hearts per puzzle, collect 6 orbs to win)
 - Error screen with a **Try again** button when announcements cannot be loaded
 
-**For administrators** (sign in with the ID `admin`)
+**For administrators** (accounts listed in the `admins` collection in Firestore)
 - Post a new announcement (title, category, message, urgent switch)
 - Edit or delete any announcement
 - Delete any comment
@@ -61,6 +61,7 @@
 | Framework / language | Flutter, Dart |
 | UI | Material 3 |
 | State management | Provider (`ChangeNotifier`) |
+| Authentication | Firebase Authentication (email and password) |
 | Database | Cloud Firestore |
 | Push notifications | Firebase Cloud Messaging (`firebase_messaging`) |
 | Firebase setup | `firebase_core`, FlutterFire CLI |
@@ -75,7 +76,7 @@ On Windows, turn on **Developer Mode** (Settings > For developers), which Flutte
 1. **Clone the repository**
    ```bash
    git clone https://github.com/MashiroXII/-CSIT284-Capstone-Atienza.git
-   cd -CSIT284-Capstone-Atienza/capstone_atienza
+   cd ./-CSIT284-Capstone-Atienza/capstone_atienza
    ```
 2. **Install dependencies**
    ```bash
@@ -86,34 +87,29 @@ On Windows, turn on **Developer Mode** (Settings > For developers), which Flutte
    dart pub global activate flutterfire_cli
    flutterfire configure
    ```
-   Then create a Cloud Firestore database and publish the rules in [`firestore.rules`](firestore.rules).
+   Then, in the Firebase console, create a Cloud Firestore database, turn on **Email/Password** sign-in (Authentication > Sign-in method), and publish the rules in [`firestore.rules`](firestore.rules).
 4. **Run the app**
    ```bash
    flutter run -d chrome
    ```
    or choose an Android emulator or phone with `flutter run`.
-5. **Sign in.** Type any student ID for the student view. Type `admin` for the administrator view.
+5. **Create an account.** On the sign-in screen choose **Create an account** and register. New accounts are students.
+6. **Make an administrator (optional).** In the Firebase console copy the user's **User UID** (Authentication > Users). Then in Firestore create a collection named `admins` (lowercase) with a document whose **Document ID** is that UID and any field, for example `role` = `admin`. Sign out and back in, and the **New post** button appears.
 
 On the first run, the app fills an empty database with 12 sample announcements.
 
 ## Screenshots
 
-| Login | Home | Announcement and comments |
+| | | |
 |---|---|---|
-| ![Login](screenshots/01-login.png) | ![Home](screenshots/02-home.png) | ![Detail](screenshots/03-detail.png) |
-
-| Saved | Daily Orbs | Admin: new / edit post |
-|---|---|---|
-| ![Saved](screenshots/04-saved.png) | ![Daily Orbs](screenshots/05-daily-orbs.png) | ![Admin](screenshots/06-admin.png) |
-
-| Error screen |
-|---|
-| ![Error](screenshots/07-error.png) |
+| ![CITU Roar screen 1](screenshots/roar.png) | ![CITU Roar screen 2](screenshots/roar1.png) | ![CITU Roar screen 3](screenshots/roar2.png) |
+| ![CITU Roar screen 4](screenshots/roar3.png) | ![CITU Roar screen 5](screenshots/roar4.png) | ![CITU Roar screen 6](screenshots/roar5.png) |
+| ![CITU Roar screen 7](screenshots/roar6.png) | | |
 
 ## Application Architecture
 
 **State management.** Three `ChangeNotifier` providers (via `provider`):
-- `AuthProvider`: the signed-in ID and role (student or admin)
+- `AuthProvider`: the Firebase Auth user, their profile, and whether they are an administrator
 - `AnnouncementsProvider`: listens to Firestore, and handles add, edit, delete, and errors
 - `FavoritesProvider`: bookmarked announcements
 
@@ -127,8 +123,13 @@ Screens only talk to the providers, so the data source can change without touchi
 announcements/{id}
     title, body, categoryId, author, date, isUrgent
     comments/{id}
-        text, authorId, date
+        text, authorUid, authorName, date
+users/{uid}
+    name, studentId, email, createdAt
+admins/{uid}
+    (any field; the document's existence makes the user an administrator)
 ```
+Security rules (`firestore.rules`) let everyone read announcements, allow only administrators to create, edit, or delete them, and let users delete only their own comments.
 Categories are fixed data stored in the app (`lib/data/dummy_data.dart`).
 
 **Project structure.**
@@ -146,10 +147,19 @@ lib/
   main.dart
 ```
 
+## Known Limitations
+
+- **Administrators are added by hand.** There is no screen for promoting a user. The developer adds the user's UID to the `admins` collection in the Firebase console.
+- **No password reset or email verification** yet, and anyone can register a student account.
+- **Bookmarks and Daily Orbs progress** are kept in memory and reset when the app closes.
+- **Daily Orbs** uses one fixed set of puzzles rather than a new set each day.
+- **Push notifications** work on Android and iOS only (not web). Sending a notification automatically when an admin posts needs the Cloud Function in `functions/index.js`, which requires Firebase's Blaze plan. Otherwise notifications are sent from the Firebase console.
+- Announcements are text only (no images or attachments).
+- Categories cannot be edited from the app.
 
 ## Future Improvements
 
-- Real accounts with Firebase Authentication and an administrator role
+- Password reset, email verification, and managing administrators from inside the app
 - Persistent bookmarks and Daily Orbs progress
 - Daily Orbs puzzles that change each day
 - Search and filtering, and an unread indicator
