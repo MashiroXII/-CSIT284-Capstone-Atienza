@@ -37,7 +37,7 @@ class SchoolBoardApp extends StatelessWidget {
         debugShowCheckedModeBanner: false,
         theme: AppTheme.light,
         home: Consumer<AuthProvider>(
-          builder: (_, auth, __) {
+          builder: (_, auth, _) {
             // Brief wait while Firebase checks if someone is already signed in.
             if (auth.initializing) {
               return const Scaffold(

@@ -94,7 +94,7 @@ class _AdminPostScreenState extends State<AdminPostScreen> {
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
-              value: _categoryId,
+              initialValue: _categoryId,
               decoration: const InputDecoration(),
               items: [
                 for (final c in categories)

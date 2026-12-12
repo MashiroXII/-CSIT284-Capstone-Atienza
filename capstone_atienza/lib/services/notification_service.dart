@@ -16,7 +16,7 @@ class NotificationService {
         final n = message.notification;
         if (n == null) return;
         messengerKey.currentState?.showSnackBar(
-          SnackBar(content: Text('${n.title ?? 'New announcement'}')),
+          SnackBar(content: Text(n.title ?? 'New announcement')),
         );
       });
     } catch (e) {
